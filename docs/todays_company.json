@@ -1,7 +1,13 @@
 {
-"updated": "2026-11-03 09:34 KST",
+"updated": "2026-12-03 09:34 KST",
 "note": "라이브 '오늘의 기업'에서 짚은 기업 이력(묘수의 관점). fetch_todays_company.py가 회차 DB에서 추출.",
 "items": [
+{
+"ticker": "BRK.B",
+"name": "버크셔해서웨이",
+"date": "2026-12-03",
+"blurb": "망해 가던 방직공장이 미국에서 세금을 가장 많이 낸 회사가 됐습니다"
+},
 {
 "ticker": "LLY",
 "name": "일라이릴리",
