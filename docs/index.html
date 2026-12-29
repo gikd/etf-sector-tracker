@@ -19,6 +19,13 @@
   .uni-wrap .lbl { font-size:11.5px; color:var(--muted); letter-spacing:.02em; }
   .ctrl-right { display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
 
+  /* 종목 검색 */
+  .search-row { margin:0 0 12px; }
+  .search { width:100%; max-width:420px; box-sizing:border-box; background:var(--btn-bg); border:1px solid var(--btn-border); color:var(--ink);
+    border-radius:var(--btn-radius); font:inherit; font-size:14px; padding:9px 14px; }
+  .search::placeholder { color:var(--muted); }
+  .search:focus { outline:none; border-color:var(--clay); }
+
   /* 섹터 강세 막대 */
   .bars { background:var(--card); border:1px solid var(--line); border-radius:var(--obj-radius); padding:12px 16px; }
   .bar-row { display:flex; align-items:center; gap:10px; padding:5px 0; cursor:pointer; border-radius:6px; }
@@ -91,6 +98,7 @@
 
   /* 모바일: 카드 2열 + 막대 트랙 확보 */
   @media (max-width:560px) {
+    .search { max-width:none; font-size:16px; }   /* 16px 미만이면 아이폰이 화면을 확대한다 */
     .grid { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; }
     .card { padding:10px 10px 9px; }
     .card .nm { font-size:13px; }
@@ -126,6 +134,10 @@
   <b>카드 클릭 = 일봉 차트 + 수익률 + 뉴스 상세.</b> 관측용이며 투자 권유가 아닙니다.
 </p>
 
+<div class="search-row">
+  <input class="search" id="search" type="search" placeholder="종목 검색 (이름·티커·영어·초성)" aria-label="종목 검색" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+</div>
+
 <div class="controls">
   <div class="periods" id="periods"></div>
   <div class="ctrl-right">
@@ -150,6 +162,7 @@
 <script src="theme.js?v=260901"></script>
 <script src="capture.js?v=260901"></script>
 <script src="stocks-common.js?v=261026"></script>
+<script src="search.js?v=261229"></script>
 <script>
 const PERIODS = [
   { key: "r1d", label: "1일" }, { key: "r1w", label: "1주" }, { key: "r1m", label: "1개월" },
@@ -232,19 +245,20 @@ function renderPeriods() {
   document.getElementById("periods").innerHTML = PERIODS.map(p =>
     `<button class="${p.key === period ? "active" : ""}" onclick="setPeriod('${p.key}')">${p.label}</button>`).join("");
 }
-function setPeriod(k) { period = k; renderAll(); }
+function setPeriod(k) { clearSearch(); period = k; renderAll(); }
 
 function renderUniverse() {
   document.getElementById("universe").innerHTML = UNIVERSES.map(n =>
     `<button class="${n === universeN ? "active" : ""}" onclick="setUniverse(${n})">TOP ${n}</button>`).join("");
 }
-function setUniverse(n) { universeN = n; try { localStorage.setItem("megacapN", n); } catch (e) {} renderAll(); }
+function setUniverse(n) { clearSearch(); universeN = n; try { localStorage.setItem("megacapN", n); } catch (e) {} renderAll(); }
 
 function renderMode() {
   document.getElementById("mode").innerHTML = MODES.map(m =>
     `<button class="${m.key === mode ? "active" : ""}" onclick="setMode('${m.key}')">${m.label}</button>`).join("");
 }
 function setMode(m) {
+  clearSearch();
   mode = m; try { localStorage.setItem("megacapMode", m); } catch (e) {}
   if (m === "rs") period = "r1m";
   renderAll();
@@ -321,6 +335,27 @@ function liveCard(s) {
     ${crBlock(s.ticker, true)}
   </div>`;
 }
+
+/* 검색: 보기·범위와 상관없이 명단 전체에서 찾는다. 보기·범위·기간 버튼을 누르면 검색이 풀린다 */
+let query = "";
+const searchEl = document.getElementById("search");
+function clearSearch() { query = ""; searchEl.value = ""; }
+function renderSearch() {
+  const list = searchStocks(DATA.stocks, query);
+  document.getElementById("section-title").textContent = "검색 결과";
+  document.getElementById("section-sub").textContent = `전체 ${DATA.stocks.length}종목 중 ${list.length}개 · 카드 클릭 = 상세`;
+  document.getElementById("bars").style.display = "none";
+  document.getElementById("board").innerHTML = list.length
+    ? `<div class="grid">${list.map(s => card(s, false)).join("")}</div>`
+    : `<p class="note" style="padding:8px 0">‘${tcEsc(query.trim())}’에 맞는 종목이 없습니다. 시총 TOP300 안에서만 찾습니다.</p>`;
+}
+searchEl.addEventListener("input", () => { query = searchEl.value; renderAll(); });
+searchEl.addEventListener("keydown", e => {
+  if (e.key === "Enter" && DATA) {
+    const hit = searchStocks(DATA.stocks, searchEl.value)[0];
+    if (hit) { searchEl.blur(); openModal(hit.ticker); }
+  } else if (e.key === "Escape") { clearSearch(); renderAll(); }
+});
 
 function renderBars() {
   const secs = sectors();
@@ -403,7 +438,8 @@ function applyChrome() {
 function renderAll() {
   applyChrome();
   if (!DATA) return;                  // 데이터 전엔 chrome만 (rs 복원 시 섹터 헤더/빈 막대 깜빡임 방지)
-  if (mode === "rs") renderLeaders();
+  if (query.trim()) renderSearch();
+  else if (mode === "rs") renderLeaders();
   else if (mode === "high" || mode === "low") renderHiLo();
   else if (mode === "live") renderLive();
   else { renderBars(); renderBoard(); }
